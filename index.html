@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestión Comercial - Calzado</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+</head>
+<body>
+
+  <!-- PANTALLA DE INICIO DE SESIÓN / RECUPERACIÓN -->
+  <div id="auth-screen" class="auth-overlay">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="brand-logo"><i data-lucide="layers"></i></div>
+        <h2>Control Calzado</h2>
+        <p>Cuenta Comercial: Julián Silva</p>
+      </div>
+
+      <!-- Formulario Login -->
+      <form id="form-login" class="auth-form">
+        <label>Usuario</label>
+        <input type="text" id="login-usuario" placeholder="yorman o juan" required>
+
+        <label>Contraseña</label>
+        <input type="password" id="login-pass" placeholder="••••••" required>
+
+        <div id="login-msg" class="auth-msg"></div>
+
+        <button type="submit" id="btn-login" class="btn-primary">
+          <i data-lucide="log-in"></i> Ingresar al Sistema
+        </button>
+
+        <button type="button" class="btn-link" onclick="mostrarRecuperacion()">
+          ¿Olvidaste o deseas cambiar tu contraseña por correo?
+        </button>
+      </form>
+
+      <!-- Formulario Enviar Correo de Cambio de Clave -->
+      <form id="form-recuperar" class="auth-form" style="display:none;">
+        <p class="auth-desc">Escribe tu usuario (<strong>yorman</strong> o <strong>juan</strong>) y te enviaremos un enlace a tu correo registrado para cambiar la contraseña.</p>
+        <label>Usuario</label>
+        <input type="text" id="rec-usuario" placeholder="yorman o juan" required>
+
+        <div id="rec-msg" class="auth-msg"></div>
+
+        <button type="submit" id="btn-rec" class="btn-primary">
+          <i data-lucide="mail"></i> Enviar enlace al correo
+        </button>
+
+        <button type="button" class="btn-link" onclick="volverLogin()">
+          Volver al inicio de sesión
+        </button>
+      </form>
+
+      <!-- Formulario Nueva Contraseña (se abre al volver desde el correo) -->
+      <form id="form-nueva-clave" class="auth-form" style="display:none;">
+        <p class="auth-desc">Ingresa tu nueva contraseña (mínimo 3 caracteres).</p>
+        <label>Nueva Contraseña</label>
+        <input type="password" id="nueva-clave-input" placeholder="Ej: 123" required>
+
+        <div id="nueva-msg" class="auth-msg"></div>
+
+        <button type="submit" class="btn-primary">
+          <i data-lucide="key"></i> Guardar Nueva Contraseña
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="app-shell" class="app-shell" style="display:none;">
+    <!-- MENÚ LATERAL FIJO -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo"><i data-lucide="layers"></i></div>
+        <div>
+          <h2>Control Calzado</h2>
+          <span>Cuenta: Julián Silva</span>
+        </div>
+      </div>
+
+      <nav class="menu">
+        <div class="menu-section">OPERACIÓN</div>
+        <button class="menu-btn active" onclick="cambiarModulo('dashboard', this)">
+          <i data-lucide="layout-dashboard"></i> Dashboard
+        </button>
+        <button class="menu-btn" onclick="cambiarModulo('catalogo', this)">
+          <i data-lucide="package"></i> Catálogo y Costos
+        </button>
+        <button class="menu-btn" onclick="cambiarModulo('publicaciones', this)">
+          <i data-lucide="tag"></i> Publicaciones
+        </button>
+        <button class="menu-btn" onclick="cambiarModulo('cierres', this)">
+          <i data-lucide="clipboard-check"></i> Cierre Diario
+        </button>
+
+        <div class="menu-section">SISTEMA</div>
+        <button class="menu-btn menu-parent" onclick="toggleSubmenu()">
+          <span class="menu-label"><i data-lucide="terminal"></i> Consola CMD</span>
+          <i data-lucide="chevron-down" class="chevron"></i>
+        </button>
+        <div id="submenu-cmd" class="submenu open">
+          <button class="submenu-btn" onclick="cambiarModulo('cmd-errores', this)">
+            <i data-lucide="alert-triangle"></i> Registro de Errores
+            <span id="badge-err" class="log-count err">0</span>
+          </button>
+          <button class="submenu-btn" onclick="cambiarModulo('cmd-ok', this)">
+            <i data-lucide="check-circle"></i> Operaciones Exitosas
+            <span id="badge-ok" class="log-count ok">0</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="team-card">
+          <i data-lucide="user-check"></i>
+          <div>
+            <small>Sesión activa</small>
+            <p id="usuario-activo-label">---</p>
+          </div>
+        </div>
+        <section class="team-presence" aria-label="Presencia del equipo" aria-live="polite">
+          <h3>Equipo</h3>
+          <div class="presence-member offline" data-presence-user="yorman" data-presence-name="Yorman Gelvez">
+            <span class="presence-dot" aria-hidden="true"></span>
+            <span class="presence-name">Yorman Gelvez</span>
+            <span class="presence-status">Desconectado</span>
+          </div>
+          <div class="presence-member offline" data-presence-user="juan" data-presence-name="Juan Arciniegas">
+            <span class="presence-dot" aria-hidden="true"></span>
+            <span class="presence-name">Juan Arciniegas</span>
+            <span class="presence-status">Desconectado</span>
+          </div>
+        </section>
+        <button class="btn-logout" onclick="cerrarSesion()">
+          <i data-lucide="log-out"></i> Cerrar Sesión
+        </button>
+      </div>
+    </aside>
+
+    <!-- ÁREA DE TRABAJO -->
+    <main class="workspace">
+      <!-- MÓDULO 1: DASHBOARD -->
+      <section id="mod-dashboard" class="modulo active">
+        <header class="topbar">
+          <div>
+            <h1>Dashboard Ejecutivo</h1>
+            <p>Métricas consolidadas, rentabilidad y ritmo semanal de publicación</p>
+          </div>
+          <div class="filters">
+            <select id="filtro-responsable" onchange="cargarTodo()">
+              <option value="TODOS">Todo el equipo</option>
+              <option value="Yorman Gelvez">Yorman Gelvez</option>
+              <option value="Juan Arciniegas">Juan Arciniegas</option>
+            </select>
+            <select id="filtro-periodo" onchange="cargarTodo()">
+              <option value="7">Últimos 7 días</option>
+              <option value="30" selected>Últimos 30 días</option>
+              <option value="365">Todo el año</option>
+            </select>
+          </div>
+        </header>
+
+        <div class="kpi-row">
+          <div class="kpi-card">
+            <div class="kpi-icon"><i data-lucide="message-square"></i></div>
+            <div><span>Mensajes Recibidos</span><h3 id="kpi-mensajes">0</h3></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon"><i data-lucide="shopping-bag"></i></div>
+            <div><span>Pares Vendidos</span><h3 id="kpi-ventas">0</h3></div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon"><i data-lucide="dollar-sign"></i></div>
+            <div><span>Total Ventas Brutas</span><h3 id="kpi-bruto">$0</h3></div>
+          </div>
+          <div class="kpi-card kpi-highlight">
+            <div class="kpi-icon"><i data-lucide="trending-up"></i></div>
+            <div><span>Ganancia Real (Neta)</span><h3 id="kpi-ganancia">$0</h3></div>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <!-- Gráfica 1: Mensajes + Pares Vendidos Unificados -->
+          <div class="card chart-box">
+            <h3><i data-lucide="bar-chart-2"></i> Mensajes vs. Pares Vendidos</h3>
+            <div class="canvas-container"><canvas id="chartActividad"></canvas></div>
+          </div>
+
+          <!-- Gráfica 2: Ventas vs Ganancia Real -->
+          <div class="card chart-box">
+            <h3><i data-lucide="wallet"></i> Ventas vs. Ganancia Real ($)</h3>
+            <div class="canvas-container"><canvas id="chartDinero"></canvas></div>
+          </div>
+
+          <!-- Gráfica 3: Ritmo de Publicación y Alerta -->
+          <div class="card chart-box">
+            <h3><i data-lucide="activity"></i> Ritmo Semanal de Publicación</h3>
+            <div id="alerta-ritmo" class="ritmo-banner ritmo-ok">
+              Calculando ritmo semanal...
+            </div>
+            <div class="canvas-container"><canvas id="chartRitmo"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MÓDULO 2: CATÁLOGO Y COSTOS -->
+      <section id="mod-catalogo" class="modulo">
+        <header class="topbar">
+          <div>
+            <h1>Catálogo y Rentabilidad</h1>
+            <p>Control de costos, ganancia real e imágenes WebP comprimidas (Máx. 3)</p>
+          </div>
+        </header>
+
+        <div class="split-panel">
+          <div class="card form-panel">
+            <h3><i data-lucide="plus-square"></i> Registrar Referencia</h3>
+            <form id="form-catalogo">
+              <label>Código Único</label>
+              <input type="text" id="cat-codigo" placeholder="Ej: ZAP-001" required>
+
+              <label>Modelo / Referencia</label>
+              <input type="text" id="cat-modelo" placeholder="Ej: Tenis Blancos Clásicos" required>
+
+              <div class="two-cols">
+                <div>
+                  <label>Costo ($ COP)</label>
+                  <input type="text" id="cat-costo" class="input-money" placeholder="30.000" required>
+                </div>
+                <div>
+                  <label>Precio Venta ($ COP)</label>
+                  <input type="text" id="cat-venta" class="input-money" placeholder="50.000" required>
+                </div>
+              </div>
+
+              <label>Imágenes del Zapato (Máximo 3)</label>
+              <input type="file" id="cat-fotos" accept="image/*" multiple onchange="validarMaxFotos(this)">
+              <small class="hint-text">Conversión automática a WebP (~30 KB) para máximo ahorro.</small>
+
+              <button type="submit" id="btn-guardar-cat" class="btn-primary">
+                <i data-lucide="save"></i> Guardar en Catálogo
+              </button>
+            </form>
+          </div>
+
+          <div class="card table-panel">
+            <div class="panel-head">
+              <h3><i data-lucide="layers"></i> Referencias Activas</h3>
+              <div class="search-strict">
+                <i data-lucide="search"></i>
+                <input type="text" id="buscar-solo-codigo" placeholder="Buscar solo por CÓDIGO..." onkeyup="filtrarCatalogoPorCodigo()">
+              </div>
+            </div>
+            <div class="scroll-area">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Modelo</th>
+                    <th>Costo</th>
+                    <th>Venta</th>
+                    <th>Ganancia Real</th>
+                    <th>Margen</th>
+                    <th>Fotos</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-catalogo"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MÓDULO 3: PUBLICACIONES -->
+      <section id="mod-publicaciones" class="modulo">
+        <header class="topbar">
+          <div>
+            <h1>Control de Publicaciones</h1>
+            <p>Seguimiento por código en Marketplace (Cuenta: Julián Silva)</p>
+          </div>
+        </header>
+
+        <div class="split-panel">
+          <div class="card form-panel">
+            <h3><i data-lucide="plus-circle"></i> Nueva Publicación</h3>
+            <form id="form-publicacion">
+              <label>Buscar y Autocompletar del Catálogo</label>
+              <input type="text" id="pub-buscador-cat" list="lista-catalogo-auto" placeholder="Escribe código o modelo..." oninput="autocompletarPubDesdeLista()">
+              <datalist id="lista-catalogo-auto"></datalist>
+
+              <label>Código de Publicación</label>
+              <input type="text" id="pub-codigo" placeholder="Ej: ZAP-001" required>
+
+              <label>Modelo</label>
+              <input type="text" id="pub-modelo" placeholder="Nombre del zapato" required>
+
+              <label>Responsable</label>
+              <select id="pub-responsable" required>
+                <option value="Yorman Gelvez">Yorman Gelvez</option>
+                <option value="Juan Arciniegas">Juan Arciniegas</option>
+              </select>
+
+              <label>Cuenta de Facebook</label>
+              <input type="text" value="Julián Silva" readonly class="locked">
+
+              <label>Fecha</label>
+              <input type="date" id="pub-fecha" required>
+
+              <button type="submit" class="btn-primary"><i data-lucide="send"></i> Registrar Publicación</button>
+            </form>
+          </div>
+
+          <div class="card table-panel">
+            <div class="panel-head">
+              <h3><i data-lucide="list"></i> Listado de Publicaciones</h3>
+              <div class="inline-controls">
+                <input type="text" id="buscar-pub" placeholder="Buscar código..." onkeyup="filtrarPublicaciones()">
+                <select id="filtro-estado-pub" onchange="filtrarPublicaciones()">
+                  <option value="TODAS">Todas</option>
+                  <option value="Activa">Activas</option>
+                  <option value="Desactivada">Desactivadas</option>
+                  <option value="Eliminada">Eliminadas</option>
+                </select>
+              </div>
+            </div>
+            <div class="scroll-area">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Código</th>
+                    <th>Modelo</th>
+                    <th>Responsable</th>
+                    <th>Fecha</th>
+                    <th>Estado</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-publicaciones"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MÓDULO 4: CIERRE DIARIO (MAESTRO - DETALLE) -->
+      <section id="mod-cierres" class="modulo">
+        <header class="topbar">
+          <div>
+            <h1>Cierre Diario Contable</h1>
+            <p>Desglose por código con cuadre automático de mensajes, pares y ganancia real</p>
+          </div>
+        </header>
+
+        <div class="split-panel split-cierre">
+          <div class="card form-panel">
+            <h3><i data-lucide="file-check"></i> Nuevo Cierre del Día</h3>
+            <form id="form-cierre">
+              <div class="two-cols">
+                <div>
+                  <label>Fecha</label>
+                  <input type="date" id="cie-fecha" required>
+                </div>
+                <div>
+                  <label>Responsable</label>
+                  <select id="cie-responsable" required>
+                    <option value="Yorman Gelvez">Yorman Gelvez</option>
+                    <option value="Juan Arciniegas">Juan Arciniegas</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="detalle-box">
+                <div class="detalle-head">
+                  <span>Referencias con movimiento hoy</span>
+                  <button type="button" class="btn-add-row" onclick="agregarFilaDetalle()">
+                    <i data-lucide="plus"></i> Agregar referencia
+                  </button>
+                </div>
+                <div id="contenedor-filas-detalle" class="filas-detalle-list"></div>
+              </div>
+
+              <div class="totales-cierre-grid">
+                <div>
+                  <label>Total Mensajes</label>
+                  <input type="text" id="cie-total-msgs" value="0" readonly class="locked">
+                </div>
+                <div>
+                  <label>Total Pares</label>
+                  <input type="text" id="cie-total-pares" value="0" readonly class="locked">
+                </div>
+                <div>
+                  <label>Total Venta ($)</label>
+                  <input type="text" id="cie-total-venta" value="$0" readonly class="locked">
+                </div>
+                <div>
+                  <label>Ganancia Real ($)</label>
+                  <input type="text" id="cie-total-ganancia" value="$0" readonly class="locked highlight-input">
+                </div>
+              </div>
+
+              <label>Observaciones del Cierre</label>
+              <input type="text" id="cie-notas" placeholder="Notas o detalles importantes del día">
+
+              <button type="submit" id="btn-guardar-cierre" class="btn-primary">
+                <i data-lucide="check-circle-2"></i> Guardar Cierre Cuadrado
+              </button>
+            </form>
+          </div>
+
+          <div class="card table-panel">
+            <div class="panel-head">
+              <h3><i data-lucide="history"></i> Historial de Cierres</h3>
+            </div>
+            <div class="scroll-area">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Responsable</th>
+                    <th>Msgs</th>
+                    <th>Pares</th>
+                    <th>Venta Total</th>
+                    <th>Ganancia Real</th>
+                    <th>Desglose</th>
+                  </tr>
+                </thead>
+                <tbody id="tabla-cierres"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MÓDULO 5.1: CMD ERRORES -->
+      <section id="mod-cmd-errores" class="modulo">
+        <header class="topbar">
+          <div>
+            <h1>CMD — Registro de Errores</h1>
+            <p>Captura automática de fallos técnicos</p>
+          </div>
+          <button class="btn-outline" onclick="copiarLogs('errores')"><i data-lucide="copy"></i> Copiar Log de Errores</button>
+        </header>
+        <div class="cmd-window">
+          <div class="cmd-header">
+            <span>C:\ControlCalzado\logs\error_stream.log</span>
+            <span>UTF-8 | LIVE MONITOR</span>
+          </div>
+          <div id="consola-errores" class="cmd-body">
+            <div class="cmd-line info">[SYSTEM] Monitor de errores activo.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MÓDULO 5.2: CMD OPERACIONES EXITOSAS -->
+      <section id="mod-cmd-ok" class="modulo">
+        <header class="topbar">
+          <div>
+            <h1>CMD — Operaciones Exitosas</h1>
+            <p>Auditoría en tiempo real de transacciones completadas</p>
+          </div>
+          <button class="btn-outline" onclick="copiarLogs('ok')"><i data-lucide="copy"></i> Copiar Log Exitoso</button>
+        </header>
+        <div class="cmd-window">
+          <div class="cmd-header">
+            <span>C:\ControlCalzado\logs\success_stream.log</span>
+            <span>STATUS: 200 OK</span>
+          </div>
+          <div id="consola-ok" class="cmd-body">
+            <div class="cmd-line ok">[SYSTEM] Conectado a Supabase.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL VISOR DE IMÁGENES -->
+  <div id="modal-fotos" class="modal-backdrop" onclick="cerrarModal(event, 'modal-fotos')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-titulo">Imágenes del Zapato</h3>
+        <button class="btn-close-modal" onclick="document.getElementById('modal-fotos').style.display='none'">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="modal-galeria" class="galeria-grid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL DETALLE DE CIERRE CON OBSERVACIONES CENTRADAS -->
+  <div id="modal-detalle-cierre" class="modal-backdrop" onclick="cerrarModal(event, 'modal-detalle-cierre')">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-cierre-titulo">Desglose del Cierre</h3>
+        <button class="btn-close-modal" onclick="document.getElementById('modal-detalle-cierre').style.display='none'">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="modal-cierre-body"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
