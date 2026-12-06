@@ -498,7 +498,7 @@ function crearGrafica(canvasId, labels, datasets, esDinero) {
   });
 }
 
-// COMPRESIÓN WEBP Y CATÁLOGO
+// COMPRESIÓN WEBP Y CATÁLOGO (CREAR, EDITAR Y ELIMINAR)
 function validarMaxFotos(input) {
   if (input.files.length > 3) {
     alert('Máximo puedes seleccionar 3 imágenes por referencia.');
@@ -528,11 +528,70 @@ function comprimirAWebP(file) {
   });
 }
 
+function editarReferenciaCatalogo(id) {
+  const item = catalogoLista.find(c => String(c.id) === String(id));
+  if (!item) return;
+
+  document.getElementById('cat-edit-id').value = item.id;
+  document.getElementById('cat-codigo').value = item.codigo;
+  document.getElementById('cat-modelo').value = item.modelo;
+  document.getElementById('cat-costo').value = Number(item.costo).toLocaleString('es-CO');
+  document.getElementById('cat-venta').value = Number(item.precio_venta).toLocaleString('es-CO');
+  document.getElementById('cat-fotos').value = '';
+
+  const titulo = document.getElementById('titulo-form-catalogo');
+  if (titulo) titulo.innerHTML = `<i data-lucide="edit-3"></i> Editando: ${item.codigo}`;
+
+  const btnGuardar = document.getElementById('btn-guardar-cat');
+  btnGuardar.innerHTML = '<i data-lucide="check"></i> Actualizar Referencia';
+
+  const btnCancelar = document.getElementById('btn-cancelar-edicion-cat');
+  if (btnCancelar) btnCancelar.style.display = 'inline-flex';
+
+  lucide.createIcons();
+  document.getElementById('form-catalogo').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function cancelarEdicionCatalogo() {
+  const form = document.getElementById('form-catalogo');
+  form.reset();
+  document.getElementById('cat-edit-id').value = '';
+
+  const titulo = document.getElementById('titulo-form-catalogo');
+  if (titulo) titulo.innerHTML = '<i data-lucide="plus-square"></i> Registrar Referencia';
+
+  const btnGuardar = document.getElementById('btn-guardar-cat');
+  btnGuardar.innerHTML = '<i data-lucide="save"></i> Guardar en Catálogo';
+
+  const btnCancelar = document.getElementById('btn-cancelar-edicion-cat');
+  if (btnCancelar) btnCancelar.style.display = 'none';
+
+  lucide.createIcons();
+}
+
+async function eliminarReferenciaCatalogo(id, codigo) {
+  const confirmar = confirm(`¿Seguro que deseas eliminar la referencia ${codigo} del catálogo?`);
+  if (!confirmar) return;
+
+  const { error } = await db.from('catalogo').delete().eq('id', id);
+  if (error) {
+    registrarLogError('CATALOGO', `Error eliminando ${codigo}`, error.message);
+    alert('No se pudo eliminar la referencia: ' + error.message);
+  } else {
+    registrarLogOk('CATALOGO', `Referencia ${codigo} eliminada del catálogo.`);
+    if (document.getElementById('cat-edit-id').value === String(id)) {
+      cancelarEdicionCatalogo();
+    }
+    cargarTodo();
+  }
+}
+
 document.getElementById('form-catalogo').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = document.getElementById('btn-guardar-cat');
+  const editId = document.getElementById('cat-edit-id').value.trim();
   btn.disabled = true;
-  btn.textContent = 'Comprimiendo y subiendo...';
+  btn.textContent = editId ? 'Actualizando referencia...' : 'Comprimiendo y subiendo...';
 
   const codigo = document.getElementById('cat-codigo').value.trim().toUpperCase();
   const files = document.getElementById('cat-fotos').files;
@@ -554,24 +613,50 @@ document.getElementById('form-catalogo').addEventListener('submit', async (e) =>
       }
     }
 
-    const item = {
-      codigo: codigo,
-      modelo: document.getElementById('cat-modelo').value.trim(),
-      costo: leerNumeroLimpio('cat-costo'),
-      precio_venta: leerNumeroLimpio('cat-venta'),
-      imagenes: urlsFotos
-    };
+    if (editId) {
+      const existente = catalogoLista.find(c => String(c.id) === String(editId));
+      const imagenesFinales = urlsFotos.length > 0
+        ? urlsFotos
+        : (existente && Array.isArray(existente.imagenes) ? existente.imagenes : []);
 
-    const { error } = await db.from('catalogo').insert([item]);
-    if (error) registrarLogError('CATALOGO', `Error guardando ${codigo}`, error.message);
-    else {
-      registrarLogOk('CATALOGO', `Referencia ${codigo} guardada (${urlsFotos.length} fotos WebP).`);
-      e.target.reset();
-      cargarTodo();
+      const datosActualizados = {
+        codigo: codigo,
+        modelo: document.getElementById('cat-modelo').value.trim(),
+        costo: leerNumeroLimpio('cat-costo'),
+        precio_venta: leerNumeroLimpio('cat-venta'),
+        imagenes: imagenesFinales
+      };
+
+      const { error } = await db.from('catalogo').update(datosActualizados).eq('id', editId);
+      if (error) registrarLogError('CATALOGO', `Error actualizando ${codigo}`, error.message);
+      else {
+        registrarLogOk('CATALOGO', `Referencia ${codigo} actualizada correctamente.`);
+        cancelarEdicionCatalogo();
+        cargarTodo();
+      }
+    } else {
+      const item = {
+        codigo: codigo,
+        modelo: document.getElementById('cat-modelo').value.trim(),
+        costo: leerNumeroLimpio('cat-costo'),
+        precio_venta: leerNumeroLimpio('cat-venta'),
+        imagenes: urlsFotos
+      };
+
+      const { error } = await db.from('catalogo').insert([item]);
+      if (error) registrarLogError('CATALOGO', `Error guardando ${codigo}`, error.message);
+      else {
+        registrarLogOk('CATALOGO', `Referencia ${codigo} guardada (${urlsFotos.length} fotos WebP).`);
+        e.target.reset();
+        cargarTodo();
+      }
     }
   } finally {
     btn.disabled = false;
-    btn.innerHTML = '<i data-lucide="save"></i> Guardar en Catálogo';
+    const sigueEditando = document.getElementById('cat-edit-id').value.trim() !== '';
+    btn.innerHTML = sigueEditando
+      ? '<i data-lucide="check"></i> Actualizar Referencia'
+      : '<i data-lucide="save"></i> Guardar en Catálogo';
     lucide.createIcons();
   }
 });
@@ -600,6 +685,12 @@ function filtrarCatalogoPorCodigo() {
             <button class="btn-mini" onclick='verFotosZapato("${c.codigo}", "${c.modelo}", ${JSON.stringify(fotos)})'>
               Ver imagen (${fotos.length})
             </button>
+          </td>
+          <td>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-mini" onclick="editarReferenciaCatalogo('${c.id}')">Editar</button>
+              <button type="button" class="btn-mini" style="background:#FEE2E2; color:#9B2C2C; border-color:#FCA5A5;" onclick="eliminarReferenciaCatalogo('${c.id}', '${c.codigo}')">Eliminar</button>
+            </div>
           </td>
         </tr>
       `;

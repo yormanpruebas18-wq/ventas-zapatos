@@ -220,8 +220,10 @@
 
         <div class="split-panel">
           <div class="card form-panel">
-            <h3><i data-lucide="plus-square"></i> Registrar Referencia</h3>
+            <h3 id="titulo-form-catalogo"><i data-lucide="plus-square"></i> Registrar Referencia</h3>
             <form id="form-catalogo">
+              <input type="hidden" id="cat-edit-id" value="">
+
               <label>Código Único</label>
               <input type="text" id="cat-codigo" placeholder="Ej: ZAP-001" required>
 
@@ -241,10 +243,14 @@
 
               <label>Imágenes del Zapato (Máximo 3)</label>
               <input type="file" id="cat-fotos" accept="image/*" multiple onchange="validarMaxFotos(this)">
-              <small class="hint-text">Conversión automática a WebP (~30 KB) para máximo ahorro.</small>
+              <small class="hint-text">Conversión automática a WebP (~30 KB) para máximo ahorro. (Opcional al editar)</small>
 
               <button type="submit" id="btn-guardar-cat" class="btn-primary">
                 <i data-lucide="save"></i> Guardar en Catálogo
+              </button>
+
+              <button type="button" id="btn-cancelar-edicion-cat" class="btn-outline" style="display:none; width:100%; margin-top:8px;" onclick="cancelarEdicionCatalogo()">
+                Cancelar Edición
               </button>
             </form>
           </div>
@@ -268,6 +274,7 @@
                     <th>Ganancia Real</th>
                     <th>Margen</th>
                     <th>Fotos</th>
+                    <th>Acciones</th>
                   </tr>
                 </thead>
                 <tbody id="tabla-catalogo"></tbody>
